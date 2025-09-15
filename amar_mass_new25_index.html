@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>আমার মেছ - Meal & Bazar (Member ID)</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body{font-family:Arial,Helvetica,sans-serif;background:#f7f9fb}
+    header{background:linear-gradient(90deg,#198754,#28a745);color:#fff;padding:12px 18px;border-radius:6px;margin:10px;display:flex;justify-content:space-between;align-items:center}
+    .nav-buttons{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:12px}
+    .section{padding:12px}
+    .hidden{display:none}
+    #logoutBtn{margin-left:auto}
+    /* Print styles */
+    @media print {
+      header, .nav-buttons, #reportMonth + button {display:none !important;}
+      #report h4 {font-size:24px; font-weight:700; text-align:center; margin-bottom:20px;}
+      #printDate {display:block; margin-top:30px; text-align:right; font-size:12px; color:#333;}
+    }
+    #printDate{display:none;}
+  
+  body::before {
+    content: "মোঃ আকবর হোসেন";
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-30deg);
+    font-size: 60px;
+    font-weight: bold;
+    color: rgba(0, 0, 0, 0.1);
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+</style>
+</head>
+<body>
+  <header>
+    <div style="font-size:22px;font-weight:700">আমার মেছ</div>
+    <button id="logoutBtn" class="btn btn-sm btn-danger d-none" onclick="logoutAdmin()">Logout</button>
+  </header>
+
+  <div class="container">
+    <div class="nav-buttons">
+      <button class="btn btn-success" onclick="showSection('members')">সদস্য এন্ট্রি</button>
+      <button class="btn btn-primary" onclick="showSection('meals')">মিল এন্ট্রি</button>
+      <button class="btn btn-warning" onclick="showSection('bazar')">বাজার এন্ট্রি</button>
+      <button class="btn btn-danger" onclick="showSection('report')">রিপোর্ট</button>
+      <button class="btn btn-secondary" onclick="showPasswordDialog()">Set Admin Password</button>
+      <button id="loginBtn" class="btn btn-dark" onclick="loginAdmin()">Login Admin</button>
+    </div>
+
+    <!-- Members -->
+    <div id="members" class="section">
+      <h5>সদস্য যোগ করুন</h5>
+      <div class="row g-2">
+        <div class="col-6"><input id="memberName" class="form-control" placeholder="নাম"></div>
+        <div class="col-4"><input id="memberId" class="form-control" placeholder="আইডি (সংখ্যা)"></div>
+        <div class="col-2"><button class="btn btn-success w-100" onclick="addMember()">Save</button></div>
+      </div>
+      <table class="table table-sm table-bordered mt-3"><thead><tr><th>আইডি</th><th>নাম</th><th>Action</th></tr></thead><tbody id="memberList"></tbody></table>
+    </div>
+
+    <!-- Meals -->
+    <div id="meals" class="section hidden">
+      <h5>মিল এন্ট্রি (সদস্য আইডি দিয়ে)</h5>
+      <div class="row g-2">
+        <div class="col-3"><input id="mealDate" type="date" class="form-control"></div>
+        <div class="col-3"><input list="memberIdList" id="mealMemberId" class="form-control" placeholder="সদস্য আইডি"></div>
+        <div class="col-3"><input id="mealCount" type="number" step="0.01" class="form-control" placeholder="মিল"></div>
+        <div class="col-3"><button id="mealSaveBtn" class="btn btn-primary w-100" onclick="addMeal()">Save</button></div>
+      </div>
+      <datalist id="memberIdList"></datalist>
+      <div class="mt-2" id="mealActions"></div>
+      <table class="table table-sm table-bordered mt-2"><thead><tr><th>তারিখ</th><th>আইডি</th><th>নাম</th><th>মিল</th><th>Action</th></tr></thead><tbody id="mealList"></tbody></table>
+    </div>
+
+    <!-- Bazar -->
+    <div id="bazar" class="section hidden">
+      <h5>বাজার এন্ট্রি (সদস্য আইডি দিয়ে)</h5>
+      <div class="row g-2">
+        <div class="col-3"><input id="bazarDate" type="date" class="form-control"></div>
+        <div class="col-3"><input list="memberIdList" id="bazarMemberId" class="form-control" placeholder="সদস্য আইডি"></div>
+        <div class="col-3"><input id="bazarAmount" type="number" step="0.01" class="form-control" placeholder="টাকা"></div>
+        <div class="col-3"><button id="bazarSaveBtn" class="btn btn-warning w-100" onclick="addBazar()">Save</button></div>
+      </div>
+      <div class="mt-2" id="bazarActions"></div>
+      <table class="table table-sm table-bordered mt-2"><thead><tr><th>তারিখ</th><th>আইডি</th><th>নাম</th><th>টাকা</th><th>Action</th></tr></thead><tbody id="bazarList"></tbody></table>
+    </div>
+
+    <!-- Report -->
+    <div id="report" class="section hidden">
+      <h4 class="text-center mb-3">মান্থলি ক্লোজিং রিপোর্ট</h4>
+      <div class="d-flex gap-2 mb-2">
+        <input id="reportMonth" type="month" class="form-control w-auto" onchange="generateReport()">
+        <button class="btn btn-outline-dark" onclick="printReport()">Print</button>
+      </div>
+      <div id="summaryBox"></div>
+      <table class="table table-sm table-bordered"><thead><tr><th>নাম</th><th>টোটাল মিল</th><th>মিল বিল</th><th>মোট জমা</th><th>ক্লোজিং</th></tr></thead><tbody id="closingTable"></tbody></table>
+      <canvas id="reportChart" style="max-height:300px"></canvas>
+      <div id="printDate"></div>
+    </div>
+
+  </div>
+
+  <script>
+    var members=JSON.parse(localStorage.getItem('members')||'[]');
+    var meals=JSON.parse(localStorage.getItem('meals')||'[]');
+    var bazars=JSON.parse(localStorage.getItem('bazars')||'[]');
+    var editMealIndex=-1,editBazarIndex=-1,isAdmin=false;var repChart=null;
+
+    function updateMemberIdList(){var html='';members.forEach(m=>{html+="<option value='"+m.id+"'>"+m.name+"</option>"});document.getElementById('memberIdList').innerHTML=html;}
+    function saveAll(){localStorage.setItem('members',JSON.stringify(members));localStorage.setItem('meals',JSON.stringify(meals));localStorage.setItem('bazars',JSON.stringify(bazars));renderAll();updateMemberIdList();}
+    function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.add('hidden'));document.getElementById(id).classList.remove('hidden');if(id==='report')generateReport();}
+
+    function addMember(){var name=document.getElementById('memberName').value.trim();var id=document.getElementById('memberId').value.trim();if(!name||!id)return alert('নাম এবং আইডি দিন');if(!/^[0-9]+$/.test(id))return alert('আইডি সংখ্যা হতে হবে');if(members.some(x=>x.id===id))return alert('এই আইডি আছে');members.push({id,name});saveAll();document.getElementById('memberName').value='';document.getElementById('memberId').value='';}
+    function renderMembers(){var html='';members.forEach((m,i)=>{var del=isAdmin?`<button class='btn btn-sm btn-danger' onclick='deleteMember(${i})'>Del</button>`:'';html+=`<tr><td>${m.id}</td><td>${m.name}</td><td>${del}</td></tr>`});document.getElementById('memberList').innerHTML=html;}
+    function deleteMember(i){if(confirm('ডিলিট করবেন?')){members.splice(i,1);saveAll();}}
+
+    function addMeal(){var d=document.getElementById('mealDate').value;var id=document.getElementById('mealMemberId').value.trim();var c=parseFloat(document.getElementById('mealCount').value);if(!d||!id||isNaN(c))return alert('সঠিক ডেটা দিন');if(!/^[0-9]+$/.test(id))return alert('আইডি সংখ্যা হতে হবে');var mem=members.find(x=>x.id==id);if(!mem)return alert('সদস্য নেই');if(meals.some(m=>m.date===d && m.id===id)){return alert('এই তারিখে এই সদস্যের মিল ইতিমধ্যে আছে');}if(editMealIndex==-1){meals.push({date:d,id:id,count:c});}else{meals[editMealIndex]={date:d,id:id,count:c};editMealIndex=-1;document.getElementById('mealSaveBtn').innerText='Save';}saveAll();document.getElementById('mealDate').value='';document.getElementById('mealMemberId').value='';document.getElementById('mealCount').value='';}
+    
+function renderMeals(){
+  var html='';
+  meals.forEach((m,i)=>{
+    var mem=members.find(x=>x.id==m.id);
+    var name=mem?mem.name:'(নেই)';
+    var action=isAdmin?`<button class='btn btn-sm btn-info' onclick='editMeal(${i})'>Edit</button>`:'';
+    html+=`<tr><td>${m.date}</td><td>${m.id}</td><td>${name}</td><td>${m.count}</td><td>${action}</td></tr>`;
+  });
+  document.getElementById('mealList').innerHTML=html;
+}
+
+function editMeal(i){
+  var m=meals[i];
+  document.getElementById('mealDate').value=m.date;
+  document.getElementById('mealMemberId').value=m.id;
+  document.getElementById('mealCount').value=m.count;
+  editMealIndex=i;
+  document.getElementById('mealSaveBtn').innerText='Update';
+}
+
+function addMeal(){
+  var d=document.getElementById('mealDate').value;
+  var id=document.getElementById('mealMemberId').value.trim();
+  var c=parseFloat(document.getElementById('mealCount').value);
+
+  if(!d||!id||isNaN(c)) return alert('সঠিক ডেটা দিন');
+  if(!/^[0-9]+$/.test(id)) return alert('আইডি সংখ্যা হতে হবে');
+  var mem=members.find(x=>x.id==id);
+  if(!mem) return alert('সদস্য নেই');
+
+  if(editMealIndex==-1){
+    if(meals.some(m=>m.date===d && m.id===id)) return alert('এই তারিখে এই সদস্যের মিল আছে');
+    meals.push({date:d,id:id,count:c});
+  } else {
+    meals[editMealIndex]={date:d,id:id,count:c};
+    editMealIndex=-1;
+    document.getElementById('mealSaveBtn').innerText='Save';
+  }
+
+  saveAll();
+  document.getElementById('mealDate').value='';
+  document.getElementById('mealMemberId').value='';
+  document.getElementById('mealCount').value='';
+}
+
+function renderBazars(){
+  var html='';
+  bazars.forEach((b,i)=>{
+    var mem=members.find(x=>x.id==b.id);
+    var name=mem?mem.name:'(নেই)';
+    var action=isAdmin?`<button class='btn btn-sm btn-info' onclick='editBazar(${i})'>Edit</button>`:'';
+    html+=`<tr><td>${b.date}</td><td>${b.id}</td><td>${name}</td><td>${b.amount}</td><td>${action}</td></tr>`;
+  });
+  document.getElementById('bazarList').innerHTML=html;
+
+  if(isAdmin){
+    document.getElementById('bazarActions').innerHTML="<button class='btn btn-sm btn-danger' onclick='clearBazars()'>সব বাজার ডিলিট</button>";
+  } else {
+    document.getElementById('bazarActions').innerHTML='';
+  }
+}
+
+function editBazar(i){
+  var b=bazars[i];
+  document.getElementById('bazarDate').value=b.date;
+  document.getElementById('bazarMemberId').value=b.id;
+  document.getElementById('bazarAmount').value=b.amount;
+  editBazarIndex=i;
+  document.getElementById('bazarSaveBtn').innerText='Update';
+}
+
+function addBazar(){
+  var d=document.getElementById('bazarDate').value;
+  var id=document.getElementById('bazarMemberId').value.trim();
+  var a=parseFloat(document.getElementById('bazarAmount').value);
+
+  if(!d||!id||isNaN(a)) return alert('সঠিক ডেটা দিন');
+  if(!/^[0-9]+$/.test(id)) return alert('আইডি সংখ্যা হতে হবে');
+  var mem=members.find(x=>x.id==id);
+  if(!mem) return alert('সদস্য নেই');
+
+  if(editBazarIndex==-1){
+    bazars.push({date:d,id:id,amount:a});
+  } else {
+    bazars[editBazarIndex]={date:d,id:id,amount:a};
+    editBazarIndex=-1;
+    document.getElementById('bazarSaveBtn').innerText='Save';
+  }
+
+  saveAll();
+  document.getElementById('bazarDate').value='';
+  document.getElementById('bazarMemberId').value='';
+  document.getElementById('bazarAmount').value='';
+}
+
+function clearMeals(){if(!isAdmin)return alert('শুধু এডমিন');if(confirm('সব মিল ডিলিট করবেন?')){meals=[];saveAll();}}
+
+    function addBazar(){
+  var d=document.getElementById('bazarDate').value;
+  var id=document.getElementById('bazarMemberId').value.trim();
+  var a=parseFloat(document.getElementById('bazarAmount').value);
+
+  if(!d||!id||isNaN(a)) return alert('সঠিক ডেটা দিন');
+  if(!/^[0-9]+$/.test(id)) return alert('আইডি সংখ্যা হতে হবে');
+  var mem=members.find(x=>x.id==id);
+  if(!mem) return alert('সদস্য নেই');
+
+  if(editBazarIndex==-1){
+    bazars.push({date:d,id:id,amount:a});
+  } else {
+    bazars[editBazarIndex]={date:d,id:id,amount:a};
+    editBazarIndex=-1;
+    document.getElementById('bazarSaveBtn').innerText='Save';
+  }
+
+  saveAll();
+  document.getElementById('bazarDate').value='';
+  document.getElementById('bazarMemberId').value='';
+  document.getElementById('bazarAmount').value='';
+}
+    function renderBazars(){
+  var html='';
+  bazars.forEach((b,i)=>{
+    var mem=members.find(x=>x.id==b.id);
+    var name=mem?mem.name:'(নেই)';
+    var action=isAdmin?`<button class='btn btn-sm btn-info' onclick='editBazar(${i})'>Edit</button>`:'';
+    html+=`<tr><td>${b.date}</td><td>${b.id}</td><td>${name}</td><td>${b.amount}</td><td>${action}</td></tr>`;
+  });
+  document.getElementById('bazarList').innerHTML=html;
+
+  if(isAdmin){
+    document.getElementById('bazarActions').innerHTML="<button class='btn btn-sm btn-danger' onclick='clearBazars()'>সব বাজার ডিলিট</button>";
+  } else {
+    document.getElementById('bazarActions').innerHTML='';
+  }
+}
+    function clearBazars(){if(!isAdmin)return alert('শুধু এডমিন');if(confirm('সব বাজার ও সব মিল ডিলিট করবেন?')){bazars=[];meals=[];saveAll();}}
+
+    function generateReport(){var sel=document.getElementById('reportMonth').value;if(!sel)return;var mealBy={},bazarBy={},totM=0,totB=0;meals.filter(m=>m.date.startsWith(sel)).forEach(m=>{mealBy[m.id]=(mealBy[m.id]||0)+m.count;totM+=m.count;});bazars.filter(b=>b.date.startsWith(sel)).forEach(b=>{bazarBy[b.id]=(bazarBy[b.id]||0)+b.amount;totB+=b.amount;});var rate=totM?(totB/totM):0;document.getElementById('summaryBox').innerHTML=`<div class='alert alert-secondary'>মোট মিল: ${totM}, মোট বাজার: ${totB.toFixed(2)}, মিল রেট: ${rate.toFixed(2)}</div>`;var html='';var labels=[],dbill=[],ddep=[];members.forEach(m=>{var tm=mealBy[m.id]||0;var bill=tm*rate;var pay=bazarBy[m.id]||0;var close=(pay-bill).toFixed(2);var st=close>0?close+' পাবে':(close<0?Math.abs(close)+' দিবে':'Clear');html+=`<tr><td>${m.name}</td><td>${tm}</td><td>${bill.toFixed(2)}</td><td>${pay.toFixed(2)}</td><td>${st}</td></tr>`;labels.push(m.name);dbill.push(bill);ddep.push(pay);});document.getElementById('closingTable').innerHTML=html;var ctx=document.getElementById('reportChart').getContext('2d');if(repChart)repChart.destroy();repChart=new Chart(ctx,{type:'bar',data:{labels:labels,datasets:[{label:'Meal Bill',data:dbill},{label:'Deposit',data:ddep}]}});
+      // প্রিন্ট তারিখ সেট করা
+      var today=new Date();
+      var d=today.getDate().toString().padStart(2,'0');
+      var m=(today.getMonth()+1).toString().padStart(2,'0');
+      var y=today.getFullYear();
+      document.getElementById('printDate').innerText='Printed on: '+d+'-'+m+'-'+y;
+    }
+    function printReport(){window.print();}
+
+    function setAdminPassword(pw){if(!pw)return;localStorage.setItem('adminPassword',btoa(pw));alert('Password সেট হয়েছে');}
+    function getAdminPassword(){return localStorage.getItem('adminPassword')||null;}
+    function showPasswordDialog(){var pw=prompt('নতুন পাসওয়ার্ড দিন:');if(pw) setAdminPassword(pw.trim());}
+    function loginAdmin(){var s=getAdminPassword();if(!s)return alert('পাসওয়ার্ড সেট হয়নি');var i=prompt('পাসওয়ার্ড দিন:');if(i&&btoa(i)===s){isAdmin=true;document.getElementById('logoutBtn').classList.remove('d-none');alert('Admin login সফল');renderAll();}else alert('ভুল পাসওয়ার্ড');}
+    function logoutAdmin(){isAdmin=false;document.getElementById('logoutBtn').classList.add('d-none');alert('Logout হয়েছে');renderAll();showSection('members');}
+
+    function renderAll(){renderMembers();renderMeals();renderBazars();updateMemberIdList();}
+    renderAll();
+  </script>
+</body>
+</html>
